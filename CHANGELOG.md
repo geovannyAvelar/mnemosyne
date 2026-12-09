@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.17.0] - 2026-12-09
+
 ### Added
 
 - Desktop: File > Print... (Ctrl+P) for every format, with page-range selection for PDF and CBZ.
@@ -16,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - Linux CI: separate `.deb` packages and APT distributions (`noble`, `resolute`) for Ubuntu 24.04 and 26.04, each built against that release's Qt.
+
+### Fixed
+
+- Markdown/MOBI: fixed a crash on ARM64 when building the table of contents.
 
 ## [1.16.0] - 2026-09-19
 
