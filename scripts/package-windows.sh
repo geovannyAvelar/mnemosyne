@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run inside an MSYS2 MINGW64 or CLANGARM64 shell.
+# Run inside an MSYS2 UCRT64, MINGW64 or CLANGARM64 shell.
 #
 # Bundles Mnemosyne.exe with Qt (windeployqt6) and the remaining MinGW/MSYS2
 # DLLs it depends on (Poppler-Qt6, libzip, and their transitive deps), then
@@ -9,9 +9,10 @@
 set -euo pipefail
 
 case "${MSYSTEM:-}" in
+    UCRT64) ARCH=x86_64; PKG_PREFIX=mingw-w64-ucrt-x86_64- ;;
     MINGW64) ARCH=x86_64; PKG_PREFIX=mingw-w64-x86_64- ;;
     CLANGARM64) ARCH=arm64; PKG_PREFIX=mingw-w64-clang-aarch64- ;;
-    *) echo "error: unsupported MSYSTEM '${MSYSTEM:-}' (expected MINGW64 or CLANGARM64)" >&2; exit 1 ;;
+    *) echo "error: unsupported MSYSTEM '${MSYSTEM:-}' (expected UCRT64, MINGW64 or CLANGARM64)" >&2; exit 1 ;;
 esac
 ENV_DIR="/$(printf '%s' "$MSYSTEM" | tr '[:upper:]' '[:lower:]')"
 

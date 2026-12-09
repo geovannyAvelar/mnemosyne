@@ -171,9 +171,9 @@ isn't required on the machine running it.
 
 ### Windows (.zip and installer)
 
-Built with [MSYS2](https://www.msys2.org/), either its MinGW64 environment
+Built with [MSYS2](https://www.msys2.org/), either its UCRT64 environment
 for x86_64 (`pacman -S
-mingw-w64-x86_64-{toolchain,cmake,ninja,qt6-base,poppler-qt6,libzip,pkgconf,ntldd,nsis}
+mingw-w64-ucrt-x86_64-{toolchain,cmake,ninja,qt6-base,qt6-speech,poppler-qt6,libzip,pkgconf,ntldd,nsis}
 zip`) or its CLANGARM64 environment for arm64 (same package list with the
 `mingw-w64-clang-aarch64-` prefix instead — except `nsis`, which has no
 CLANGARM64 build; the installer step always falls back to the MinGW64 one,
@@ -188,9 +188,9 @@ regularly", and doesn't actually install anything). Substitute
 arm64:
 
 ```bash
-pacman -S mingw-w64-x86_64-autotools mingw-w64-x86_64-libtool
+pacman -S mingw-w64-ucrt-x86_64-autotools mingw-w64-ucrt-x86_64-libtool
 git clone --depth 1 https://github.com/bfabiszewski/libmobi.git
-cd libmobi && ./autogen.sh && ./configure --prefix=/mingw64 && make && make install
+cd libmobi && ./autogen.sh && ./configure --prefix=/ucrt64 && make && make install
 ```
 
 Then the regular build:

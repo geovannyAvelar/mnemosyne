@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run inside an MSYS2 MINGW64 or CLANGARM64 shell, after
+# Run inside an MSYS2 UCRT64, MINGW64 or CLANGARM64 shell, after
 # scripts/package-windows.sh has already staged a working copy of the app
 # (Mnemosyne.exe + Qt + MinGW/MSYS2 DLLs) — this script doesn't restage
 # anything, it just wraps that existing staging directory into a proper
@@ -8,9 +8,10 @@
 set -euo pipefail
 
 case "${MSYSTEM:-}" in
-    MINGW64) ARCH=x86_64 ;;
-    CLANGARM64) ARCH=arm64 ;;
-    *) echo "error: unsupported MSYSTEM '${MSYSTEM:-}' (expected MINGW64 or CLANGARM64)" >&2; exit 1 ;;
+    UCRT64) ARCH=x86_64; NSIS_ENV=ucrt64; NSIS_PKG=mingw-w64-ucrt-x86_64-nsis ;;
+    MINGW64) ARCH=x86_64; NSIS_ENV=mingw64; NSIS_PKG=mingw-w64-x86_64-nsis ;;
+    CLANGARM64) ARCH=arm64; NSIS_ENV=mingw64; NSIS_PKG=mingw-w64-x86_64-nsis ;;
+    *) echo "error: unsupported MSYSTEM '${MSYSTEM:-}' (expected UCRT64, MINGW64 or CLANGARM64)" >&2; exit 1 ;;
 esac
 
 BUILD_DIR="${1:-build}"
@@ -28,15 +29,15 @@ if [[ -z "$VERSION" ]]; then
     exit 1
 fi
 
-# NSIS has no CLANGARM64 build in MSYS2, so makensis always comes from the
+# NSIS has no CLANGARM64 build in MSYS2, so on arm64 makensis comes from the
 # MINGW64 environment — it's a build-time packaging tool only, doesn't need
 # to match the target arch, and runs fine under Windows 11 ARM's x64
 # emulation. It won't be on PATH in a CLANGARM64 shell, so call it by full
 # path rather than relying on `command -v`.
-MAKENSIS=/mingw64/bin/makensis
+MAKENSIS=/$NSIS_ENV/bin/makensis
 if [[ ! -x "$MAKENSIS" ]]; then
     echo "==> Installing NSIS"
-    pacman -S --noconfirm mingw-w64-x86_64-nsis
+    pacman -S --noconfirm "$NSIS_PKG"
 fi
 
 echo "==> Building installer for version $VERSION"
@@ -50,7 +51,7 @@ OUT_FILE_WIN=$(cygpath -w "$OUT_FILE")
 # cannot call nsDialogs::Create" / empty "Plugin directories:", so point it at
 # the install explicitly (Windows-style path, since makensis is a native exe)
 # and list what's there to make any future breakage diagnosable from the log.
-NSISDIR_POSIX=/mingw64/share/nsis
+NSISDIR_POSIX=/$NSIS_ENV/share/nsis
 export NSISDIR=$(cygpath -w "$NSISDIR_POSIX")
 echo "==> NSISDIR=$NSISDIR"
 ls "$NSISDIR_POSIX/Plugins" "$NSISDIR_POSIX"/Plugins/* 2>&1 | head -30
