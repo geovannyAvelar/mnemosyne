@@ -187,11 +187,57 @@ jobs:
   # already names the .dmg from `uname -m`, so no script changes needed.
   macos-x86_64:
     runs-on: macos-15-intel
+    env:
+      DEPS_PREFIX: ${{ github.workspace }}/deps-macos
+      # No `brew update`: Homebrew has no Intel bottles for new formula
+      # versions (Tier 3), so updating only makes installs below compile.
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_UPGRADE: "1"
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install dependencies
-        run: brew install qt poppler-qt6 libzip libmobi ninja dylibbundler
+      # Prebuilt Qt from aqt, not `brew install qt`: Homebrew stopped building
+      # Intel bottles, so brew's Qt (and its ~100 dependencies, including
+      # QtWebEngine/Chromium) compiles from source -- hours, and it broke on
+      # gobject-introspection/python@3.15. Same action as the Android job.
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.3"
+          host: "mac"
+          target: "desktop"
+          arch: "clang_64"
+          modules: "qtwebengine qtwebchannel qtpositioning qtspeech"
+          cache: true
+
+      # Only small build tools come from brew (already on the runner image
+      # in practice; installs only what's missing).
+      - name: Install build tools
+        run: |
+          for t in ninja pkgconf autoconf automake libtool dylibbundler; do
+            bin="$t"; [ "$t" = pkgconf ] && bin=pkg-config
+            command -v "$bin" >/dev/null || brew install "$t"
+          done
+
+      # Poppler-Qt6/libzip/libmobi/fontconfig/... compiled natively once and
+      # cached; bump the version suffix when scripts/build-macos-deps.sh's
+      # versions or recipe change.
+      - name: Cache macOS dependencies
+        id: deps-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.DEPS_PREFIX }}
+          key: macos-x86_64-deps-qt6.8.3-freetype2.13.3-fontconfig2.15.0-libzip1.10.1-jpeg3.2.0-openjpeg2.5.4-libmobi0.12-poppler24.02.0-v1
+
+      - name: Build dependencies
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+        run: ./scripts/build-macos-deps.sh "$DEPS_PREFIX" "$QT_ROOT_DIR"
+
+      - name: Point CMake and pkg-config at the cached prefix
+        run: |
+          echo "PKG_CONFIG_PATH=$DEPS_PREFIX/lib/pkgconfig" >> "$GITHUB_ENV"
+          echo "CMAKE_PREFIX_PATH=$DEPS_PREFIX;$QT_ROOT_DIR" >> "$GITHUB_ENV"
+          echo "MNEMOSYNE_DEPS_PREFIX=$DEPS_PREFIX" >> "$GITHUB_ENV"
 
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release

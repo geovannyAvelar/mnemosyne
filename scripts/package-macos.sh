@@ -27,10 +27,16 @@ if [[ ! -d "$APP_BUNDLE" ]]; then
     exit 1
 fi
 
-QT_PREFIX="$(brew --prefix qt)"
+# CI's Intel job uses a prebuilt (aqt) Qt plus a source-built dependency
+# prefix (scripts/build-macos-deps.sh) instead of Homebrew; QT_ROOT_DIR is set
+# by install-qt-action, MNEMOSYNE_DEPS_PREFIX by the workflow.
+QT_PREFIX="${QT_ROOT_DIR:-$(brew --prefix qt)}"
+DEPS_PREFIX="${MNEMOSYNE_DEPS_PREFIX:-}"
 
 echo "==> Bundling Qt frameworks and plugins"
-"$QT_PREFIX/bin/macdeployqt" "$APP_BUNDLE"
+MACDEPLOY_ARGS=()
+[[ -n "$DEPS_PREFIX" ]] && MACDEPLOY_ARGS+=("-libpath=$DEPS_PREFIX/lib")
+"$QT_PREFIX/bin/macdeployqt" "$APP_BUNDLE" ${MACDEPLOY_ARGS[@]+"${MACDEPLOY_ARGS[@]}"}
 
 if ! command -v dylibbundler >/dev/null 2>&1; then
     echo "==> Installing dylibbundler (bundles non-Qt dylibs: Poppler, libzip, ...)"
@@ -40,7 +46,9 @@ fi
 echo "==> Bundling non-Qt dylibs"
 # -of/-cd (not -od): -od *erases* Contents/Frameworks first, which would
 # wipe out everything macdeployqt just copied in.
-dylibbundler -of -cd -b \
+DYLIB_SEARCH=()
+[[ -n "$DEPS_PREFIX" ]] && DYLIB_SEARCH+=(-s "$DEPS_PREFIX/lib")
+dylibbundler -of -cd -b ${DYLIB_SEARCH[@]+"${DYLIB_SEARCH[@]}"} \
     -x "$APP_BUNDLE/Contents/MacOS/Mnemosyne" \
     -d "$APP_BUNDLE/Contents/Frameworks" \
     -p "@executable_path/../Frameworks"
